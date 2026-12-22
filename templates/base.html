@@ -1,0 +1,42 @@
+{% from "parts.html" import icon %}
+<!doctype html>
+<html lang="en" data-theme="{{ user.theme if user else 'light' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ '#0c0c0c' if user and user.theme == 'dark' else '#1f1f1f' }}">
+  <title>{% block title %}Gym Journal{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+  <script src="{{ url_for('static', filename='app.js', v=4) }}" defer></script>
+</head>
+<body>
+{% block header %}
+<header class="bar">
+  {% if self.back() %}<a class="icon-button" href="{% block back %}{% endblock %}" aria-label="Back">{{ icon("back") }}</a>{% endif %}
+  <div class="bar-title">{% block heading %}Gym Journal{% endblock %}</div>
+  {% block status %}{% endblock %}
+  <button class="icon-button" type="button" data-open="menu" aria-label="Open menu">{{ icon("menu") }}</button>
+</header>
+<dialog class="menu" id="menu" aria-label="Menu">
+  <button class="icon-button" type="button" data-close aria-label="Close menu">{{ icon("close") }}</button>
+  <nav>
+    <a href="{{ url_for('home') }}">Home{{ icon("next") }}</a>
+    <a href="{{ url_for('past_workouts') }}">Past workouts{{ icon("next") }}</a>
+    <a href="{{ url_for('your_exercises') }}">Your exercises{{ icon("next") }}</a>
+    <a href="{{ url_for('create_exercise') }}">Create new exercise{{ icon("next") }}</a>
+    <a href="{{ url_for('account') }}">Account{{ icon("next") }}</a>
+    <a href="{{ url_for('settings') }}">Settings{{ icon("next") }}</a>
+  </nav>
+</dialog>
+{% if is_demo %}
+<div class="demo-bar"><span>Demo. Clears after 2 hours.</span><a class="button small" href="{{ url_for('create_account') }}">Sign up</a></div>
+{% endif %}
+{% endblock %}
+<main>
+  <noscript><p class="problem">Gym Journal needs JavaScript turned on to save your sets.</p></noscript>
+  {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

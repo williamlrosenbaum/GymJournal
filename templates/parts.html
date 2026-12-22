@@ -1,0 +1,42 @@
+{# Small pieces used on many screens. #}
+
+{% macro icon(name) %}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+{%- if name == "menu" %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == "back" %}<path d="M15 5l-7 7 7 7"/>
+{%- elif name == "next" %}<path d="M9 5l7 7-7 7"/>
+{%- elif name == "plus" %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == "check" %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif name == "close" %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif name == "search" %}<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>
+{%- elif name == "clock" %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>
+{%- elif name == "trash" %}<path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7"/>
+{%- endif %}</svg>
+{% endmacro %}
+
+{% macro workout_card(card) %}
+<a class="card" href="{{ url_for('workout', workout_id=card.workout.id) }}">
+  <span class="card-top"><strong>{{ card.workout.name }}</strong><small>{{ card.workout.started_at | day }}</small></span>
+  {% for name, sets in card.lines %}
+  <span class="card-line"><span>{{ name }}</span><span>{{ sets }}</span></span>
+  {% else %}
+  <span class="card-line"><span></span><span>No sets</span></span>
+  {% endfor %}
+</a>
+{% endmacro %}
+
+{% macro history_list(history) %}
+<div class="list">
+  {% for h in history %}
+  <a class="row" href="{{ url_for('workout', workout_id=h.workout_id) }}">
+    <span class="row-text"><strong>{{ h.sets }}</strong><small>{{ h.date | day }}</small></span>{{ icon("next") }}
+  </a>
+  {% else %}
+  <p class="empty">You haven't done this one yet.</p>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro problem(text, id) %}
+{% if text %}<p class="problem" id="{{ id }}" role="alert">{{ text }}</p>{% endif %}
+{% endmacro %}

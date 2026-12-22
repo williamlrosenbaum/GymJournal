@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "parts.html" import problem %}
+{% block title %}Account · Gym Journal{% endblock %}
+{% block back %}{{ url_for('home') }}{% endblock %}
+{% block heading %}Account{% endblock %}
+{% block content %}
+{% if is_demo %}
+<p>You're trying the demo. Your changes are only visible to you, and they're deleted when you leave or after 2 hours.</p>
+<a class="button dark" href="{{ url_for('create_account') }}">Create account</a>
+<form method="post" action="{{ url_for('logout') }}"><button class="button">Leave the demo</button></form>
+{% else %}
+<form class="stack" method="post" action="{{ url_for('change_username') }}">
+  <div class="field"><label for="username">Username</label>
+    <input id="username" name="username" value="{{ username or user.username }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required>{{ problem(errors.username, "username-problem") }}</div>
+  <button class="button">Save username</button>
+</form>
+<hr>
+<form class="stack" method="post" action="{{ url_for('change_password') }}" id="password">
+  <input class="for-password-saving" type="text" name="username" value="{{ user.username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+  <div class="field"><label for="current-password">Current password</label>
+    <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>{{ problem(errors.current_password, "current-problem") }}</div>
+  <div class="field"><label for="new-password">New password</label>
+    <input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>{{ problem(errors.new_password, "new-problem") }}
+    <p class="hint">At least 8 characters. Your other devices will be logged out.</p></div>
+  <button class="button">Change password</button>
+</form>
+<div class="stack push-down">
+  <form method="post" action="{{ url_for('logout') }}"><button class="button dark">Log out</button></form>
+  <a class="button danger" href="{{ url_for('delete_account') }}">Delete account</a>
+</div>
+{% endif %}
+{% endblock %}

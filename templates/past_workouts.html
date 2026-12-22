@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "parts.html" import workout_card %}
+{% block title %}Past workouts · Gym Journal{% endblock %}
+{% block back %}{{ url_for('home') }}{% endblock %}
+{% block heading %}Past workouts{% endblock %}
+{% block content %}
+{% for month, group in cards | groupby_month %}
+<h2>{{ month }}</h2>
+{% for card in group %}{{ workout_card(card) }}{% endfor %}
+{% else %}
+<p class="empty">Your finished workouts will show up here.</p>
+{% endfor %}
+{% if more %}<a class="button" href="{{ url_for('past_workouts', page=page + 1) }}">Older workouts</a>{% endif %}
+{% if page > 1 %}<a class="button" href="{{ url_for('past_workouts', page=page - 1) }}">Newer workouts</a>{% endif %}
+{% endblock %}

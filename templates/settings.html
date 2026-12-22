@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "parts.html" import icon %}
+{% block title %}Settings · Gym Journal{% endblock %}
+{% block back %}{{ url_for('home') }}{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% macro choice(label, name, options, current) %}
+<form method="post" class="field"><span class="label">{{ label }}</span>
+  <div class="choice">{% for value, text in options %}<button name="{{ name }}" value="{{ value }}" aria-pressed="{{ 'true' if value == current else 'false' }}">{{ text }}</button>{% endfor %}</div></form>
+{% endmacro %}
+{% block content %}
+{{ choice("Weight units", "weight_unit", [("lb", "Pounds (lb)"), ("kg", "Kilograms (kg)")], user.weight_unit) }}
+{{ choice("Appearance", "theme", [("light", "Light"), ("dark", "Dark")], user.theme) }}
+{% if not is_demo %}
+<div class="field"><span class="label">Profile</span>
+  <div class="list">
+    <a class="row" href="{{ url_for('account') }}"><span class="row-text"><strong>Username</strong><small>{{ user.username }}</small></span>{{ icon("next") }}</a>
+    <a class="row" href="{{ url_for('account', _anchor='password') }}"><span class="row-text"><strong>Password</strong><small>Change your password</small></span>{{ icon("next") }}</a>
+  </div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "parts.html" import icon, workout_card %}
+{% block content %}
+{% if open_workout %}
+<a class="button dark big" href="{{ url_for('workout', workout_id=open_workout.id) }}">Resume {{ open_workout.name }}</a>
+{% else %}
+<form method="post" action="{{ url_for('start_workout') }}"><button class="button dark big">{{ icon("plus") }}Start new workout</button></form>
+{% endif %}
+<div class="section-top"><h2>Past workouts</h2>{% if cards %}<a class="button small" href="{{ url_for('past_workouts') }}">See all</a>{% endif %}</div>
+{% for card in cards %}{{ workout_card(card) }}{% else %}
+<p class="empty">Your finished workouts will show up here.</p>
+{% endfor %}
+{% endblock %}

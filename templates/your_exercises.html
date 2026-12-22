@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "parts.html" import icon %}
+{% block title %}Your exercises · Gym Journal{% endblock %}
+{% block back %}{{ url_for('home') }}{% endblock %}
+{% block heading %}Your exercises{% endblock %}
+{% block content %}
+{% if done or never_done %}
+<label class="search">{{ icon("search") }}<input type="search" placeholder="Search your exercises" aria-label="Search your exercises" autocomplete="off" data-filter></label>
+<div class="list">
+  {% for e in done %}
+  <a class="row" href="{{ url_for('exercise_history', exercise_id=e.id) }}" data-name="{{ e.name | lower }}"><span class="row-text"><strong>{{ e.name }}</strong><small>{{ e.date | day }}: {{ e.sets }}</small></span>{{ icon("next") }}</a>
+  {% endfor %}
+  {% for e in never_done %}
+  <a class="row" href="{{ url_for('exercise_history', exercise_id=e.id) }}" data-name="{{ e.name | lower }}"><span class="row-text"><strong>{{ e.name }}</strong><small>Not done yet</small></span>{{ icon("next") }}</a>
+  {% endfor %}
+  <p class="empty" data-nothing-found hidden>No match.</p>
+</div>
+{% else %}
+<p class="empty">Exercises you've done, and ones you create, will show up here.</p>
+<a class="button" href="{{ url_for('create_exercise') }}">{{ icon("plus") }}Create new exercise</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "parts.html" import history_list, problem %}
+{% block title %}{{ exercise.name }} · Gym Journal{% endblock %}
+{% block back %}{{ url_for('your_exercises') }}{% endblock %}
+{% block heading %}Your exercises{% endblock %}
+{% block content %}
+<h1>{{ exercise.name }}</h1>
+{{ history_list(history) }}
+{% if is_own %}
+<details {% if error %}open{% endif %}><summary class="button">Rename{% if not is_used %} or delete{% endif %}</summary>
+  <div class="stack">
+    <form class="stack" method="post" action="{{ url_for('rename_exercise', exercise_id=exercise.id) }}">
+      <div class="field"><label for="name">Exercise name</label><input id="name" name="name" value="{{ name }}" maxlength="60" autocomplete="off" required>{{ problem(error, "name-problem") }}</div>
+      <button class="button dark">Save name</button>
+    </form>
+    {% if not is_used %}
+    <form method="post" action="{{ url_for('delete_exercise', exercise_id=exercise.id) }}" data-confirm="Delete this exercise?"><button class="button danger">Delete exercise</button></form>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
+{% endblock %}

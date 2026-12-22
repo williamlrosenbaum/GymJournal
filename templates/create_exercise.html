@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "parts.html" import problem %}
+{% block title %}Create new exercise · Gym Journal{% endblock %}
+{% block back %}{{ url_for('add_exercise', workout_id=workout.id) if workout else url_for('home') }}{% endblock %}
+{% block heading %}Create new exercise{% endblock %}
+{% block content %}
+<form class="stack" method="post">
+  {% if workout %}<input type="hidden" name="workout" value="{{ workout.id }}">{% endif %}
+  <div class="field"><label for="name">Exercise name</label><input id="name" name="name" value="{{ name }}" maxlength="60" autocomplete="off" autocapitalize="words" required>{{ problem(error, "name-problem") }}</div>
+  <p class="hint">Only you can see exercises you create. For bodyweight moves, leave the weight blank when you log a set.</p>
+  <button class="button dark">{{ "Save and add to workout" if workout else "Save exercise" }}</button>
+</form>
+{% endblock %}

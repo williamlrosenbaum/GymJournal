@@ -1,0 +1,11 @@
+{% from "parts.html" import icon %}
+<div class="set{% if s.done %} done{% endif %}" data-set="{{ s.id }}" data-saved-done="{{ s.done }}" data-save="{{ url_for('save_set', set_id=s.id) }}">
+  <span class="set-number"></span>
+  <input name="weight" value="{{ s.weight_lb | weight }}" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="–" aria-label="{{ name }}, weight">
+  <input name="reps" value="{{ s.reps if s.reps is not none }}" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="–" aria-label="{{ name }}, reps">
+  {% if editing %}
+  <button class="icon-button" type="button" data-delete-set="{{ url_for('delete_set', set_id=s.id) }}" aria-label="Delete set">{{ icon("trash") }}</button>
+  {% else %}
+  <button class="tick" type="button" data-tick aria-pressed="{{ 'true' if s.done else 'false' }}" aria-label="{{ name }}, set done">{{ icon("check") }}</button>
+  {% endif %}
+</div>

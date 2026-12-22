@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "parts.html" import problem %}
+{% block title %}Delete account · Gym Journal{% endblock %}
+{% block back %}{{ url_for('account') }}{% endblock %}
+{% block heading %}Delete account{% endblock %}
+{% block content %}
+<p>This deletes <strong>{{ user.username }}</strong>, every workout and every exercise you created. It can't be undone.</p>
+<form class="stack" method="post">
+  <input class="for-password-saving" type="text" name="username" value="{{ user.username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+  <div class="field"><label for="current-password">Your password</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" required>{{ problem(error, "current-problem") }}</div>
+  <button class="button danger">Delete my account</button>
+  <a class="button dark" href="{{ url_for('account') }}">Keep my account</a>
+</form>
+{% endblock %}

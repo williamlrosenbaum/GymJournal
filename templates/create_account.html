@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "parts.html" import problem %}
+{% block title %}Create account · Gym Journal{% endblock %}
+{% block header %}<header class="welcome"><h1>Gym Journal</h1><p>Track your workouts, sets and reps.</p></header>{% endblock %}
+{% block content %}
+{% set errors = errors or {} %}
+<form class="stack" method="post">
+  <div class="field"><label for="username">Username</label>
+    <input id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" aria-describedby="username-problem" required>
+    {{ problem(errors.username, "username-problem") }}</div>
+  <div class="field"><label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" aria-describedby="password-hint password-problem" required>
+    {{ problem(errors.password, "password-problem") }}
+    <p class="hint" id="password-hint">At least 8 characters. Let your browser save it, because it can't be emailed to you.</p></div>
+  <button class="button dark">Create account</button>
+</form>
+<a class="text-link" href="{{ url_for('login') }}">I already have an account</a>
+<p class="hint center push-down">We store your username, a scrambled copy of your password, your settings and your workouts. Nothing else.</p>
+{% endblock %}

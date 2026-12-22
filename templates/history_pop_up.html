@@ -1,0 +1,10 @@
+{% from "parts.html" import icon %}
+<div class="section-top"><h2>{{ exercise.name }}</h2><button class="icon-button" type="button" data-close aria-label="Close history">{{ icon("close") }}</button></div>
+<div class="list">
+  {% for h in history %}
+  <div class="row"><span class="row-text"><strong>{{ h.sets }}</strong><small>{{ h.date | day }}</small></span></div>
+  {% else %}
+  <p class="empty">You haven't done this one yet.</p>
+  {% endfor %}
+</div>
+<button class="button dark" type="button" data-close>Back to workout</button>

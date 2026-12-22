@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "parts.html" import problem %}
+{% block title %}Log in · Gym Journal{% endblock %}
+{% block header %}<header class="welcome"><h1>Gym Journal</h1><p>Track your workouts, sets and reps.</p></header>{% endblock %}
+{% block content %}
+<form class="stack" method="post" action="{{ url_for('login') }}">
+  {{ problem(error, "login-problem") }}
+  <div class="field"><label for="username">Username</label>
+    <input id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+  <div class="field"><label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required></div>
+  <button class="button dark">Log in</button>
+</form>
+<a class="text-link" href="{{ url_for('create_account') }}">Create account</a>
+<form class="stack push-down" method="post" action="{{ url_for('demo') }}">
+  <button class="button">Try the demo</button>
+  <p class="hint center">Sample workouts, no account needed.</p>
+</form>
+{% endblock %}

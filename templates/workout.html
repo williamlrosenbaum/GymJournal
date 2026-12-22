@@ -1,0 +1,38 @@
+{# The workout screen. `editing` is true for a workout that has already ended. #}
+{% extends "base.html" %}
+{% from "parts.html" import icon %}
+{% block title %}{{ workout.name }} · Gym Journal{% endblock %}
+{% block back %}{{ url_for('past_workouts' if editing else 'home') }}{% endblock %}
+{% block heading %}{{ "Edit workout" if editing else "Workout" }}{% endblock %}
+{% block status %}<span class="save-status" id="save-status" role="status"></span>{% endblock %}
+{% block content %}
+<div id="workout" class="stack wide" data-id="{{ workout.id }}" data-editing="{{ 1 if editing else 0 }}">
+  <div class="field"><label for="workout-name">Workout name</label>
+    <input id="workout-name" class="name-input" value="{{ workout.name }}" maxlength="60" autocomplete="off" enterkeyhint="done" data-save="{{ url_for('name_workout', workout_id=workout.id) }}">
+    <p class="hint">{{ workout.started_at | day }}</p></div>
+
+  {% for e in entries %}
+  <section class="exercise" aria-label="{{ e.name }}">
+    <div class="section-top"><h2>{{ e.name }}</h2>
+      <button class="button small" type="button" data-pop-up="{{ url_for('history_pop_up', exercise_id=e.exercise_id) }}" aria-label="{{ e.name }} history">{{ icon("clock") }}History</button></div>
+    <div class="set set-labels" aria-hidden="true"><span>Set</span><span>{{ user.weight_unit }}</span><span>Reps</span><span>{{ "" if editing else "Done" }}</span></div>
+    <div class="sets">
+      {% for s in e.sets %}{% with name = e.name %}{% include "set_row.html" %}{% endwith %}{% endfor %}
+    </div>
+    <button class="button add-set" type="button" data-add-set="{{ url_for('add_set', entry_id=e.id) }}">{{ icon("plus") }}Add set</button>
+  </section>
+  {% else %}
+  <p class="empty">Add your first exercise to get going.</p>
+  {% endfor %}
+
+  <a class="button" id="end" href="{{ url_for('add_exercise', workout_id=workout.id) }}">{{ icon("plus") }}Add exercise</a>
+  {% if editing %}
+  <form method="post" action="{{ url_for('finish_editing', workout_id=workout.id) }}" data-wait-for-saves><button class="button dark">Done</button></form>
+  <form method="post" action="{{ url_for('delete_workout', workout_id=workout.id) }}" data-confirm="Delete this workout? This can't be undone."><button class="button danger">Delete workout</button></form>
+  {% else %}
+  <button class="button dark" type="button" data-pop-up="{{ url_for('end_workout', workout_id=workout.id) }}" data-wait-for-saves>End workout</button>
+  {% endif %}
+</div>
+<dialog class="sheet" id="pop-up"></dialog>
+<div class="toast" id="toast" role="alert" hidden></div>
+{% endblock %}
