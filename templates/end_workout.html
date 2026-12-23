@@ -1,11 +1,11 @@
 <h2>End {{ workout.name }}?</h2>
-{% if ticked %}
-<p><strong>{{ ticked }} {{ "set" if ticked == 1 else "sets" }} will be saved.</strong>
-{% if unticked %}{{ unticked }} {{ "set isn't" if unticked == 1 else "sets aren't" }} ticked and will be left out.{% endif %}</p>
+{% if filled %}
+<p><strong>{{ filled }} {{ "set" if filled == 1 else "sets" }} will be saved.</strong>
+{% if empty %}{{ empty }} {{ "set has" if empty == 1 else "sets have" }} no reps and will be left out.{% endif %}</p>
 <form method="post" action="{{ url_for('end_workout', workout_id=workout.id) }}"><button class="button dark">End and save</button></form>
 <button class="button" type="button" data-close>Keep going</button>
 {% else %}
-<p>No sets are ticked yet, so there's nothing to save.</p>
+<p>No sets have reps yet, so there's nothing to save.</p>
 <button class="button dark" type="button" data-close>Keep going</button>
 <form method="post" action="{{ url_for('delete_workout', workout_id=workout.id) }}"><button class="button danger">Discard workout</button></form>
 {% endif %}

@@ -30,6 +30,7 @@ DEMO_HOURS = 2
 LB_PER_KG = 2.2046226218
 PAGE_SIZE = 30                                # past workouts shown at a time
 MAX_NAME = 60
+MAX_NOTES = 2000
 MAX_WEIGHT_LB = 2500
 MAX_REPS = 1000
 MAX_SETS = 40                                 # per exercise
@@ -286,7 +287,7 @@ def workout_cards(workouts):
     cards = []
     for workout in workouts:
         entries = data.exercises_in(g.db, workout["id"])
-        sets = data.done_sets(g.db, [e["id"] for e in entries])
+        sets = data.filled_sets(g.db, [e["id"] for e in entries])
         lines = [(e["name"], summary(sets[e["id"]])) for e in entries if sets[e["id"]]]
         cards.append({"workout": workout, "lines": lines})
     return cards
@@ -294,7 +295,7 @@ def workout_cards(workouts):
 
 def history_lines(exercise_id):
     rows = data.exercise_history(g.db, g.user["id"], exercise_id)
-    sets = data.done_sets(g.db, [r["entry_id"] for r in rows])
+    sets = data.filled_sets(g.db, [r["entry_id"] for r in rows])
     return [{"workout_id": r["workout_id"], "date": r["started_at"], "sets": summary(sets[r["entry_id"]])}
             for r in rows]
 
@@ -302,7 +303,7 @@ def history_lines(exercise_id):
 def exercise_list():
     """Exercises the user has done, with their latest sets."""
     rows = data.last_time_each(g.db, g.user["id"])
-    sets = data.done_sets(g.db, [r["entry_id"] for r in rows])
+    sets = data.filled_sets(g.db, [r["entry_id"] for r in rows])
     return [{"id": r["exercise_id"], "name": r["name"], "date": r["started_at"],
              "sets": summary(sets[r["entry_id"]])} for r in rows]
 
@@ -369,6 +370,8 @@ def create_account():
         errors["username"] = str(problem)
     try:
         password = check_new_password(request.form.get("password", ""))
+        if request.form.get("password_again", "") != password:
+            errors["password_again"] = "The passwords don't match. Type them both again."
     except BadInput as problem:
         errors["password"] = str(problem)
     if not errors and too_many(("sign up", visitor()), 10, 60):
@@ -449,7 +452,8 @@ def workout(workout_id):
     this = my_workout(workout_id)
     entries = [{"id": e["id"], "exercise_id": e["exercise_id"], "name": e["name"],
                 "sets": data.all_sets(g.db, e["id"])} for e in data.exercises_in(g.db, workout_id)]
-    return render_template("workout.html", workout=this, entries=entries, editing=bool(this["ended_at"]))
+    return render_template("workout.html", workout=this, entries=entries, editing=bool(this["ended_at"]),
+                           max_notes=MAX_NOTES)
 
 
 @app.post("/workouts/<int:workout_id>/name")
@@ -457,6 +461,17 @@ def workout(workout_id):
 def name_workout(workout_id):
     my_workout(workout_id)
     data.rename_workout(g.db, workout_id, clean_name(request.form.get("name"), "a workout name"))
+    return "", 204
+
+
+@app.post("/workouts/<int:workout_id>/notes")
+@login_required
+def save_notes(workout_id):
+    my_workout(workout_id)
+    notes = request.form.get("notes", "").replace("\r\n", "\n").strip()
+    if len(notes) > MAX_NOTES:
+        raise BadInput(f"Keep notes to {MAX_NOTES} characters or fewer.")
+    data.save_notes(g.db, workout_id, notes)
     return "", 204
 
 
@@ -470,8 +485,10 @@ def add_exercise(workout_id):
         return redirect(url_for("workout", workout_id=workout_id, _anchor="end"))
     choices = data.exercises_to_add(g.db, g.user["id"], workout_id)
     available = {c["id"] for c in choices}
-    recent = [e for e in exercise_list() if e["id"] in available][:5]
-    return render_template("add_exercise.html", workout=this, recent=recent, choices=choices)
+    done_before = [e for e in exercise_list() if e["id"] in available]      # most recent first
+    done_ids = {e["id"] for e in done_before}
+    others = [c for c in choices if c["id"] not in done_ids]                # A to Z
+    return render_template("add_exercise.html", workout=this, done_before=done_before, others=others)
 
 
 def put_in_workout(this, exercise_id):
@@ -487,10 +504,10 @@ def end_workout(workout_id):
     this = my_workout(workout_id)
     if this["ended_at"]:
         return redirect(url_for("home"))
-    ticked, unticked = data.count_sets(g.db, workout_id)
+    filled, empty = data.count_sets(g.db, workout_id)
     if request.method == "GET":               # the pop-up that asks first
-        return render_template("end_workout.html", workout=this, ticked=ticked, unticked=unticked)
-    if ticked:
+        return render_template("end_workout.html", workout=this, filled=filled, empty=empty)
+    if filled:
         data.end_workout(g.db, workout_id)
     return redirect(url_for("home"))
 
@@ -499,7 +516,7 @@ def end_workout(workout_id):
 @login_required
 def finish_editing(workout_id):
     if my_workout(workout_id)["ended_at"]:
-        data.remove_unticked(g.db, workout_id)     # sets that were added but left empty
+        data.remove_empty_sets(g.db, workout_id)     # sets that were added but left empty
     return redirect(url_for("past_workouts"))
 
 
@@ -529,10 +546,9 @@ def save_set(set_id):
     this = find_or_404(data.get_set(g.db, g.user["id"], set_id))
     weight = read_weight(request.form.get("weight"), this)
     reps = read_reps(request.form.get("reps"))
-    done = bool(this["ended_at"]) or request.form.get("done") == "1"
-    if done and reps is None:
+    if this["ended_at"] and reps is None:
         raise BadInput("Enter the reps for this set.")
-    data.save_set(g.db, set_id, weight, reps, int(done))
+    data.save_set(g.db, set_id, weight, reps)
     return "", 204
 
 

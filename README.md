@@ -30,13 +30,13 @@ To try it on your phone over your own Wi-Fi, set `GYM_HOST` to `0.0.0.0` before 
 
 ## How it works
 
-- **Saving.** Sets are saved as you type or tick them. If the signal drops, the change is kept on the phone and sent again.
-- **What counts.** Only ticked sets are kept when a workout ends, and only finished workouts show up in history.
+- **Saving.** Sets and notes are saved as you type them. If the signal drops, the change is kept on the phone and sent again.
+- **What counts.** Ending a workout saves every set that has reps. Only finished workouts show up in history.
 - **Weights** are stored in pounds and converted for people who use kilograms.
 - **Dates** use the time zone in `GYM_TIMEZONE` (America/Chicago unless you change it).
 - **Passwords** are stored scrambled (scrypt). There is no email, so a forgotten password has to be reset on the server.
 - **Demo visitors** each get their own sample workouts, deleted when they leave or by the next demo after 2 hours. At most 50 are kept.
-- **Privacy.** The database holds usernames, scrambled passwords, settings, exercises and workouts. IP addresses are only
+- **Privacy.** The database holds usernames, scrambled passwords, settings, exercises, workouts and notes. IP addresses are only
   held in memory, to limit repeated logins. There are no analytics, and nothing loads from other sites.
 
 ## Put it on williamlrosenbaum.com

@@ -36,6 +36,9 @@ def set_up(path):
     db.execute("PRAGMA journal_mode = WAL")   # reading and saving can happen at the same time
     db.executescript((HERE / "schema.sql").read_text(encoding="utf-8"))
     db.executescript((HERE / "common_exercises.sql").read_text(encoding="utf-8"))
+    # Notes were added later, so a database made before that needs the column.
+    if "notes" not in [column["name"] for column in db.execute("PRAGMA table_info(workouts)")]:
+        db.execute("ALTER TABLE workouts ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     db.commit()
     db.close()
 
@@ -151,7 +154,7 @@ def last_time_each(db, user_id):
                  JOIN workout_exercises we ON we.workout_id = w.id
                  JOIN exercises e ON e.id = we.exercise_id
                  WHERE w.user_id = ? AND w.ended_at IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id AND s.done = 1))
+                   AND EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id AND s.reps IS NOT NULL))
            WHERE newest = 1
            ORDER BY started_at DESC, name""",
         (user_id,),
@@ -166,7 +169,7 @@ def own_exercises_never_done(db, user_id):
                             FROM workout_exercises we
                             JOIN workouts w ON w.id = we.workout_id
                             JOIN sets s ON s.workout_exercise_id = we.id
-                            WHERE w.ended_at IS NOT NULL AND s.done = 1)
+                            WHERE w.ended_at IS NOT NULL AND s.reps IS NOT NULL)
            ORDER BY name""",
         (user_id,),
     ).fetchall()
@@ -179,22 +182,22 @@ def exercise_history(db, user_id, exercise_id, limit=200):
            FROM workouts w
            JOIN workout_exercises we ON we.workout_id = w.id
            WHERE w.user_id = ? AND we.exercise_id = ? AND w.ended_at IS NOT NULL
-             AND EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id AND s.done = 1)
+             AND EXISTS (SELECT 1 FROM sets s WHERE s.workout_exercise_id = we.id AND s.reps IS NOT NULL)
            ORDER BY w.started_at DESC, w.id DESC
            LIMIT ?""",
         (user_id, exercise_id, limit),
     ).fetchall()
 
 
-def done_sets(db, entry_ids):
-    """The done sets for several workout_exercises rows, as {entry_id: [sets]}."""
+def filled_sets(db, entry_ids):
+    """The sets with reps for several workout_exercises rows, as {entry_id: [sets]}."""
     found = {entry_id: [] for entry_id in entry_ids}
     ids = list(found)
     for start in range(0, len(ids), 500):     # SQLite limits how many ? marks one query can have
         chunk = ids[start:start + 500]
         marks = ", ".join("?" * len(chunk))
         for row in db.execute(
-            f"""SELECT * FROM sets WHERE done = 1 AND workout_exercise_id IN ({marks})
+            f"""SELECT * FROM sets WHERE reps IS NOT NULL AND workout_exercise_id IN ({marks})
                 ORDER BY workout_exercise_id, set_number, id""", chunk):
             found[row["workout_exercise_id"]].append(row)
     return found
@@ -222,6 +225,10 @@ def rename_workout(db, workout_id, name):
     db.execute("UPDATE workouts SET name = ? WHERE id = ?", (name, workout_id))
 
 
+def save_notes(db, workout_id, notes):
+    db.execute("UPDATE workouts SET notes = ? WHERE id = ?", (notes, workout_id))
+
+
 def delete_workout(db, workout_id):
     db.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
 
@@ -245,27 +252,27 @@ def exercises_in(db, workout_id):
 
 
 def all_sets(db, entry_id):
-    """Every set for one exercise in a workout, ticked or not."""
+    """Every set for one exercise in a workout, filled in or not."""
     return db.execute(
         "SELECT * FROM sets WHERE workout_exercise_id = ? ORDER BY set_number, id", (entry_id,)
     ).fetchall()
 
 
 def count_sets(db, workout_id):
-    """(ticked, not ticked)"""
+    """(sets with reps, sets without)"""
     row = db.execute(
-        """SELECT COALESCE(SUM(s.done = 1), 0) AS ticked, COALESCE(SUM(s.done = 0), 0) AS unticked
+        """SELECT COUNT(s.reps) AS filled, COUNT(*) - COUNT(s.reps) AS empty
            FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
            WHERE we.workout_id = ?""",
         (workout_id,),
     ).fetchone()
-    return row["ticked"], row["unticked"]
+    return row["filled"], row["empty"]
 
 
 def add_exercise(db, user_id, workout, exercise_id):
     """Adds an exercise to a workout.
 
-    During a workout it comes with the sets from last time, not ticked yet.
+    During a workout it comes with the sets from last time already filled in.
     A past workout gets one empty set, so nothing is logged that wasn't done.
     """
     entry = db.execute(
@@ -286,7 +293,7 @@ def add_exercise(db, user_id, workout, exercise_id):
         history = exercise_history(db, user_id, exercise_id, limit=1)
         if history:
             last_entry = history[0]["entry_id"]
-            last = done_sets(db, [last_entry])[last_entry]
+            last = filled_sets(db, [last_entry])[last_entry]
     if last:
         for number, old in enumerate(last, start=1):
             insert_set(db, entry_id, number, old["weight_lb"], old["reps"])
@@ -295,22 +302,22 @@ def add_exercise(db, user_id, workout, exercise_id):
     return entry_id
 
 
-def insert_set(db, entry_id, number, weight_lb, reps, done=0):
+def insert_set(db, entry_id, number, weight_lb, reps):
     return db.execute(
-        "INSERT INTO sets (workout_exercise_id, set_number, weight_lb, reps, done) VALUES (?, ?, ?, ?, ?)",
-        (entry_id, number, weight_lb, reps, done),
+        "INSERT INTO sets (workout_exercise_id, set_number, weight_lb, reps) VALUES (?, ?, ?, ?)",
+        (entry_id, number, weight_lb, reps),
     ).lastrowid
 
 
 def end_workout(db, workout_id):
-    """Keeps only the ticked sets and marks the workout as finished."""
-    remove_unticked(db, workout_id)
+    """Keeps every set that has reps and marks the workout as finished."""
+    remove_empty_sets(db, workout_id)
     db.execute("UPDATE workouts SET ended_at = ? WHERE id = ?", (stamp(now()), workout_id))
 
 
-def remove_unticked(db, workout_id):
+def remove_empty_sets(db, workout_id):
     db.execute(
-        """DELETE FROM sets WHERE done = 0
+        """DELETE FROM sets WHERE reps IS NULL
            AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)""",
         (workout_id,),
     )
@@ -352,14 +359,13 @@ def add_set(db, entry):
     last = before[-1] if before else None
     weight = last["weight_lb"] if last else None
     reps = last["reps"] if last else None
-    done = 1 if entry["ended_at"] and reps else 0     # sets in a past workout have no tick box
     number = last["set_number"] + 1 if last else 1
-    set_id = insert_set(db, entry["id"], number, weight, reps, done)
+    set_id = insert_set(db, entry["id"], number, weight, reps)
     return db.execute("SELECT * FROM sets WHERE id = ?", (set_id,)).fetchone()
 
 
-def save_set(db, set_id, weight_lb, reps, done):
-    db.execute("UPDATE sets SET weight_lb = ?, reps = ?, done = ? WHERE id = ?", (weight_lb, reps, done, set_id))
+def save_set(db, set_id, weight_lb, reps):
+    db.execute("UPDATE sets SET weight_lb = ?, reps = ? WHERE id = ?", (weight_lb, reps, set_id))
 
 
 def delete_set(db, the_set):
@@ -393,5 +399,5 @@ def create_demo(db, username, hours):
                 ).lastrowid
                 for number, count in enumerate(reps, start=1):
                     lighter = weight - 5 * week if weight else None      # a little less in earlier weeks
-                    insert_set(db, entry_id, number, lighter, count, done=1)
+                    insert_set(db, entry_id, number, lighter, count)
     return user_id

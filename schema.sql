@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS workouts (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
     started_at TEXT NOT NULL,
-    ended_at   TEXT
+    ended_at   TEXT,
+    notes      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS workouts_by_user ON workouts (user_id, started_at);
 CREATE UNIQUE INDEX IF NOT EXISTS workouts_one_open_each ON workouts (user_id) WHERE ended_at IS NULL;
@@ -46,7 +47,6 @@ CREATE TABLE IF NOT EXISTS sets (
     workout_exercise_id INTEGER NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE,
     set_number          INTEGER NOT NULL,
     weight_lb           REAL,                              -- NULL means bodyweight
-    reps                INTEGER,
-    done                INTEGER NOT NULL DEFAULT 0         -- 1 once ticked; only done sets count as history
+    reps                INTEGER                            -- NULL means not filled in; dropped when the workout ends
 );
 CREATE INDEX IF NOT EXISTS sets_by_entry ON sets (workout_exercise_id, set_number);

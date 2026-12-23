@@ -1,5 +1,6 @@
 """Automated checks. Run them with:  python -m unittest"""
 import os
+import re
 import tempfile
 import unittest
 from datetime import timedelta
@@ -27,7 +28,7 @@ class GymTest(unittest.TestCase):
     def new_phone(self, username=None):
         phone = gym.app.test_client()
         if username:
-            self.post(phone, "/create-account", username=username, password=PASSWORD)
+            self.post(phone, "/create-account", username=username, password=PASSWORD, password_again=PASSWORD)
         return phone
 
     def post(self, phone, url, origin="http://localhost", **form):
@@ -52,7 +53,7 @@ class GymTest(unittest.TestCase):
         return url
 
     def sets(self, url):
-        return self.sql("""SELECT s.id, s.weight_lb, s.reps, s.done FROM sets s
+        return self.sql("""SELECT s.id, s.weight_lb, s.reps FROM sets s
                            JOIN workout_exercises we ON we.id = s.workout_exercise_id
                            WHERE we.workout_id = ? ORDER BY we.position, s.set_number""", int(url.split("/")[-1]))
 
@@ -63,7 +64,7 @@ class GymTest(unittest.TestCase):
         while len(self.sets(url)) < len(sets):
             self.post(phone, f"/entries/{entry}/sets")
         for (set_id, *_), (weight, reps) in zip(self.sets(url), sets):
-            answer = self.post(phone, f"/sets/{set_id}", weight=weight, reps=reps, done=1)
+            answer = self.post(phone, f"/sets/{set_id}", weight=weight, reps=reps)
             self.assertEqual(answer.status_code, 204, answer.text)
         self.post(phone, url + "/end")
         return url
@@ -79,13 +80,21 @@ class GymTest(unittest.TestCase):
 
     def test_usernames_are_unique_ignoring_case(self):
         self.new_phone("will")
-        answer = self.post(self.phone, "/create-account", username="Will", password=PASSWORD)
+        answer = self.post(self.phone, "/create-account", username="Will", password=PASSWORD, password_again=PASSWORD)
         self.assertIn("taken", answer.text)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM users"), [(1,)])
 
     def test_bad_sign_ups(self):
         for username, password in [("ab", PASSWORD), ("has space", PASSWORD), ("demo:x", PASSWORD), ("<b>x</b>", PASSWORD), ("fine", "short")]:
-            self.assertEqual(self.post(self.phone, "/create-account", username=username, password=password).status_code, 400)
+            self.assertEqual(self.post(self.phone, "/create-account", username=username, password=password, password_again=password).status_code, 400)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM users"), [(0,)])
+
+    def test_sign_up_needs_the_same_password_twice(self):
+        for again in ({}, {"password_again": PASSWORD + "x"}):
+            answer = self.post(self.phone, "/create-account", username="will", password=PASSWORD, **again)
+            self.assertEqual(answer.status_code, 400)
+            self.assertIn("match", answer.text)
+            self.assertIn('value="will"', answer.text)              # the username stays filled in
         self.assertEqual(self.sql("SELECT COUNT(*) FROM users"), [(0,)])
 
     def test_password_is_not_stored(self):
@@ -131,27 +140,31 @@ class GymTest(unittest.TestCase):
         self.assertEqual(self.sql("SELECT COUNT(*) FROM workouts"), [(0,)])
 
     # ---- workouts ----
-    def test_workout_saves_only_ticked_sets(self):
+    def test_ending_saves_every_set_with_reps(self):
         phone = self.new_phone("will")
         url = self.start(phone, "Bench Press", "Squat")
         entry = self.sql("SELECT MIN(id) FROM workout_exercises")[0][0]
         first = self.sets(url)[0][0]
-        self.post(phone, f"/sets/{first}", weight="185", reps="8", done=1)
+        self.post(phone, f"/sets/{first}", weight="185", reps="8")
         self.post(phone, f"/entries/{entry}/sets")
-        self.assertEqual(self.sets(url)[1][1:], (185, 8, 0))       # copied, not ticked
+        self.assertEqual(self.sets(url)[1][1:], (185, 8))          # a new set copies the one before
+        self.post(phone, f"/entries/{entry}/sets")
+        self.post(phone, f"/sets/{self.sets(url)[2][0]}/delete")   # a set that wasn't done
         self.assertNotIn("185 ×", phone.get("/workouts").text)     # not in history until it ends
         self.assertIn("Resume", phone.get("/").text)
-        self.assertIn("1 set will be saved", phone.get(url + "/end").text)
+        pop_up = phone.get(url + "/end").text
+        self.assertIn("2 sets will be saved", pop_up)
+        self.assertIn("1 set has no reps", pop_up)                 # the untouched squat
         self.post(phone, url + "/end")
-        self.assertEqual([s[1:] for s in self.sets(url)], [(185, 8, 1)])
+        self.assertEqual([s[1:] for s in self.sets(url)], [(185, 8), (185, 8)])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM workout_exercises"), [(1,)])
-        self.assertIn("185 × 8", phone.get("/workouts").text)
+        self.assertIn("185 × 8, 8", phone.get("/workouts").text)
 
     def test_only_one_workout_at_a_time(self):
         phone = self.new_phone("will")
         self.assertEqual(self.post(phone, "/workouts/start").location, self.post(phone, "/workouts/start").location)
 
-    def test_nothing_ticked_does_not_end(self):
+    def test_nothing_filled_in_does_not_end(self):
         phone = self.new_phone("will")
         url = self.start(phone, "Squat")
         self.post(phone, url + "/end")
@@ -161,7 +174,7 @@ class GymTest(unittest.TestCase):
         phone = self.new_phone("will")
         self.log(phone, "Bench Press", (185, 8), (185, 7), (180, 6))
         url = self.start(phone, "Bench Press")
-        self.assertEqual([s[1:] for s in self.sets(url)], [(185, 8, 0), (185, 7, 0), (180, 6, 0)])
+        self.assertEqual([s[1:] for s in self.sets(url)], [(185, 8), (185, 7), (180, 6)])
 
     def test_history_and_condensed_lines(self):
         phone = self.new_phone("will")
@@ -185,17 +198,45 @@ class GymTest(unittest.TestCase):
         self.post(phone, url + "/add", exercise_id=self.exercise("Squat"))
         self.assertNotIn("Squat", phone.get("/workouts").text)     # still empty
         self.post(phone, url + "/finish-editing")
-        self.assertEqual([s[1:] for s in self.sets(url)], [(200, 3, 1)])
+        self.assertEqual([s[1:] for s in self.sets(url)], [(200, 3)])
         self.assertIn("Heavy day", phone.get("/workouts").text)
         self.post(phone, url + "/delete")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM sets"), [(0,)])
 
+    def test_notes(self):
+        phone = self.new_phone("will")
+        url = self.log(phone, "Squat", (225, 5))
+        self.assertNotIn("card-notes", phone.get("/workouts").text)
+        self.assertEqual(self.post(phone, url + "/notes", notes="Felt <b>strong</b>\r\nSlept well ").status_code, 204)
+        self.assertEqual(self.sql("SELECT notes FROM workouts"), [("Felt <b>strong</b>\nSlept well",)])
+        for page in (url, "/", "/workouts"):
+            self.assertIn("Felt &lt;b&gt;strong", phone.get(page).text)
+        self.assertEqual(self.post(phone, url + "/notes", notes="x" * 2001).status_code, 400)
+        self.assertEqual(self.post(self.new_phone("other"), url + "/notes", notes="hi").status_code, 404)
+        self.post(phone, url + "/notes", notes="")
+        self.assertEqual(self.sql("SELECT notes FROM workouts"), [("",)])
+
+    def test_older_database_gets_notes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "old.db")
+            data.set_up(path)
+            db = data.connect(path)
+            db.execute("ALTER TABLE workouts DROP COLUMN notes")
+            user = data.create_user(db, "will", "x")
+            data.start_workout(db, user, "Old workout")
+            db.commit()
+            db.close()
+            data.set_up(path)
+            db = data.connect(path)
+            self.assertEqual([tuple(row) for row in db.execute("SELECT name, notes FROM workouts")], [("Old workout", "")])
+            db.close()
+
     def test_bad_numbers_are_refused(self):
         phone = self.new_phone("will")
         set_id = self.sets(self.start(phone, "Squat"))[0][0]
-        for weight, reps in [("abc", "5"), ("nan", "5"), ("inf", "5"), ("-5", "5"), ("99999", "5"), ("100", "0"), ("100", "5.5"), ("100", "x"), ("100", "")]:
-            self.assertEqual(self.post(phone, f"/sets/{set_id}", weight=weight, reps=reps, done=1).status_code, 400, (weight, reps))
-        self.assertEqual(self.post(phone, f"/sets/{set_id}", weight="82,5", reps="5", done=1).status_code, 204)
+        for weight, reps in [("abc", "5"), ("nan", "5"), ("inf", "5"), ("-5", "5"), ("99999", "5"), ("100", "0"), ("100", "5.5"), ("100", "x")]:
+            self.assertEqual(self.post(phone, f"/sets/{set_id}", weight=weight, reps=reps).status_code, 400, (weight, reps))
+        self.assertEqual(self.post(phone, f"/sets/{set_id}", weight="82,5", reps="5").status_code, 204)
 
     def test_people_cannot_reach_each_other(self):
         one, two = self.new_phone("one"), self.new_phone("two")
@@ -213,6 +254,21 @@ class GymTest(unittest.TestCase):
         self.assertNotIn("Secret Row", two.get(mine + "/add").text)
 
     # ---- exercises ----
+    def test_exercises_done_before_come_first(self):
+        phone = self.new_phone("will")
+        self.assertNotIn("Done before", phone.get(self.start(phone) + "/add").text)
+        self.post(phone, "/workouts/1/delete")
+        done = ["Squat", "Bench Press", "Deadlift", "Barbell Row", "Pull-Up", "Leg Press", "Overhead Press"]
+        for day, name in enumerate(done, start=1):
+            url = self.log(phone, name, (100, 5))
+            self.sql("UPDATE workouts SET started_at = ? WHERE id = ?", f"2026-01-0{day} 10:00:00", int(url.split("/")[-1]))
+        page = phone.get(self.start(phone, "Deadlift") + "/add").text
+        names = re.findall(r'data-name="([^"]+)"', page)
+        expected = [name.lower() for name in reversed(done) if name != "Deadlift"]      # already in this workout
+        self.assertEqual(names[:6], expected)
+        self.assertEqual(names[6:], sorted(names[6:]))
+        self.assertEqual(len(names), len(set(names)))               # nothing is listed twice
+
     def test_create_exercise(self):
         phone = self.new_phone("will")
         self.post(phone, "/exercises/new", name="My Row")
@@ -281,7 +337,7 @@ class GymTest(unittest.TestCase):
 
     def test_demo_can_become_an_account(self):
         self.post(self.phone, "/demo")
-        self.post(self.phone, "/create-account", username="will", password=PASSWORD)
+        self.post(self.phone, "/create-account", username="will", password=PASSWORD, password_again=PASSWORD)
         self.assertEqual(self.sql("SELECT username FROM users"), [("will",)])
 
     def test_old_login_never_opens_a_new_account(self):

@@ -2,7 +2,7 @@
    1. opens and closes the menu and pop-ups
    2. filters exercise lists as you type
    3. asks before deleting
-   4. saves sets in the background on the workout screen
+   4. saves sets, names and notes in the background on the workout screen
    Everything that is saved is checked again by app.py. */
 
 // ---------- 1. Menu and pop-ups ----------
@@ -29,8 +29,9 @@ if (search) {
       if (!row.hidden) found += 1;
     }
     document.querySelector("[data-nothing-found]").hidden = found > 0;
-    const recent = document.querySelector("[data-hide-while-searching]");
-    if (recent) recent.hidden = words.length > 0;
+    for (const section of document.querySelectorAll("[data-section]")) {
+      section.hidden = !section.querySelector("[data-name]:not([hidden])");
+    }
   });
 }
 
@@ -136,45 +137,35 @@ function startWorkoutScreen() {
   function markSaved(address, values) {
     const place = workout.querySelector(`[data-save="${CSS.escape(address)}"]`);
     if (!place) return;
-    if (place.matches("input")) { place.defaultValue = values.name; return; }
+    if (place.matches("input, textarea")) { place.defaultValue = values[place.name]; return; }
     place.querySelector("[name=weight]").defaultValue = values.weight;
     place.querySelector("[name=reps]").defaultValue = values.reps;
-    place.dataset.savedDone = values.done;
   }
 
   function putBack(address) {
     const place = workout.querySelector(`[data-save="${CSS.escape(address)}"]`);
     if (!place) return;
-    if (place.matches("input")) { place.value = place.defaultValue; return; }
+    if (place.matches("input, textarea")) { place.value = place.defaultValue; return; }
     for (const input of place.querySelectorAll("input")) input.value = input.defaultValue;
-    if (!editing) setDone(place, place.dataset.savedDone === "1");
-  }
-
-  function setDone(row, done) {
-    row.classList.toggle("done", done);
-    row.querySelector("[data-tick]").setAttribute("aria-pressed", done);
   }
 
   function saveRow(row, delay) {
     const weight = row.querySelector("[name=weight]").value;
     const reps = row.querySelector("[name=reps]").value;
     if (delay && !Number.isFinite(Number(weight.replace(",", ".")))) return;   // half-typed number
-    if (!reps.trim()) {
-      if (editing) {                       // a past set needs reps, so wait until they are typed
-        delete waiting[row.dataset.save];
-        remember();
-        status.textContent = "Enter the reps";
-        return;
-      }
-      setDone(row, false);
+    if (editing && !reps.trim()) {         // a past set needs reps, so wait until they are typed
+      delete waiting[row.dataset.save];
+      remember();
+      status.textContent = "Enter the reps";
+      return;
     }
-    queueSave(row.dataset.save, { weight, reps, done: row.classList.contains("done") ? 1 : 0 }, delay);
+    queueSave(row.dataset.save, { weight, reps }, delay);
   }
 
   function saveInput(input, delay) {
     const row = input.closest("[data-set]");
     if (row) saveRow(row, delay);
-    else if (input.dataset.save && input.value.trim()) queueSave(input.dataset.save, { name: input.value }, delay);
+    else if (input.dataset.save && (input.name === "notes" || input.value.trim())) queueSave(input.dataset.save, { [input.name]: input.value }, delay);
   }
   workout.addEventListener("input", (event) => saveInput(event.target, 700));   // while typing
   workout.addEventListener("change", (event) => saveInput(event.target, 0));    // when leaving the box
@@ -185,17 +176,6 @@ function startWorkoutScreen() {
     const button = event.target.closest("button");
     if (!button) return;
     const row = button.closest("[data-set]");
-
-    if ("tick" in button.dataset) {
-      const reps = row.querySelector("[name=reps]");
-      if (!row.classList.contains("done") && !reps.value.trim()) {
-        showMessage("Enter your reps first.");
-        reps.focus();
-        return;
-      }
-      setDone(row, !row.classList.contains("done"));
-      saveRow(row, 0);
-    }
 
     if (button.dataset.addSet || button.dataset.deleteSet || button.dataset.popUp) {
       if (button.dataset.deleteSet && !confirm("Delete this set?")) return;

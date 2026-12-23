@@ -26,7 +26,7 @@ h2 { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
 hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
 small { font-size: 14px; color: var(--muted); }
 a { color: var(--ink); }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
@@ -107,10 +107,11 @@ summary::-webkit-details-marker { display: none; }
 
 .field { display: flex; flex-direction: column; gap: 7px; }
 .field label, .label { font-size: 15px; font-weight: 600; }
-input {   /* 16px or larger, or iPhones zoom in when you tap the box */
+input, textarea {   /* 16px or larger, or iPhones zoom in when you tap the box */
   width: 100%; min-width: 0; height: 56px; padding: 0 14px; font-size: 16px;
   border: 1.5px solid var(--line); border-radius: 8px; background: var(--field); -webkit-appearance: none; appearance: none;
 }
+textarea { display: block; height: auto; min-height: 104px; padding: 14px; line-height: 1.4; resize: vertical; field-sizing: content; }
 .name-input { height: 58px; font-size: 22px; font-weight: 700; }
 .for-password-saving { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .search {
@@ -145,6 +146,10 @@ button.row > .icon { color: var(--ink); width: 22px; height: 22px; }
 .card-line { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .card-line span { min-width: 0; overflow-wrap: anywhere; }
 .card-line span:last-child { max-width: 60%; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.card-notes {   /* the first two lines; the rest is on the workout itself */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 3px; font-size: 15px; font-style: italic; color: var(--muted); overflow-wrap: anywhere;
+}
 
 /* ---------- Workout screen ---------- */
 .exercise { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 2px solid var(--ink); }
@@ -155,15 +160,8 @@ button.row > .icon { color: var(--ink); width: 22px; height: 22px; }
 .sets .set { counter-increment: set; }
 .set-number { text-align: center; font-weight: 600; }
 .set-number::before { content: counter(set); }
-.set input { padding: 0 6px; text-align: center; font-size: 18px; color: var(--muted); }
-.set.done input, .set input:focus, [data-editing="1"] .set input { color: var(--ink); font-weight: 600; }
+.set input { padding: 0 6px; text-align: center; font-size: 18px; font-weight: 600; }
 .set .icon-button { color: var(--muted); }
-.tick {
-  width: 56px; height: 56px; padding: 0; display: flex; align-items: center; justify-content: center;
-  border: 1.5px solid var(--muted); border-radius: 8px; background: transparent; color: transparent;
-}
-.tick .icon { width: 26px; height: 26px; }
-.tick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .button.add-set { min-height: 56px; border: 0; background: var(--soft); font-size: 16px; }
 .toast {
   position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 10;

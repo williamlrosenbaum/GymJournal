@@ -8,14 +8,14 @@
 {% block content %}
 <div id="workout" class="stack wide" data-id="{{ workout.id }}" data-editing="{{ 1 if editing else 0 }}">
   <div class="field"><label for="workout-name">Workout name</label>
-    <input id="workout-name" class="name-input" value="{{ workout.name }}" maxlength="60" autocomplete="off" enterkeyhint="done" data-save="{{ url_for('name_workout', workout_id=workout.id) }}">
+    <input id="workout-name" name="name" class="name-input" value="{{ workout.name }}" maxlength="60" autocomplete="off" enterkeyhint="done" data-save="{{ url_for('name_workout', workout_id=workout.id) }}">
     <p class="hint">{{ workout.started_at | day }}</p></div>
 
   {% for e in entries %}
   <section class="exercise" aria-label="{{ e.name }}">
     <div class="section-top"><h2>{{ e.name }}</h2>
       <button class="button small" type="button" data-pop-up="{{ url_for('history_pop_up', exercise_id=e.exercise_id) }}" aria-label="{{ e.name }} history">{{ icon("clock") }}History</button></div>
-    <div class="set set-labels" aria-hidden="true"><span>Set</span><span>{{ user.weight_unit }}</span><span>Reps</span><span>{{ "" if editing else "Done" }}</span></div>
+    <div class="set set-labels" aria-hidden="true"><span>Set</span><span>{{ user.weight_unit }}</span><span>Reps</span><span></span></div>
     <div class="sets">
       {% for s in e.sets %}{% with name = e.name %}{% include "set_row.html" %}{% endwith %}{% endfor %}
     </div>
@@ -26,6 +26,9 @@
   {% endfor %}
 
   <a class="button" id="end" href="{{ url_for('add_exercise', workout_id=workout.id) }}">{{ icon("plus") }}Add exercise</a>
+  <div class="field"><label for="notes">Notes</label>
+    <textarea id="notes" name="notes" rows="3" maxlength="{{ max_notes }}" placeholder="How did it go?" data-save="{{ url_for('save_notes', workout_id=workout.id) }}">
+{{ workout.notes }}</textarea></div>
   {% if editing %}
   <form method="post" action="{{ url_for('finish_editing', workout_id=workout.id) }}" data-wait-for-saves><button class="button dark">Done</button></form>
   <form method="post" action="{{ url_for('delete_workout', workout_id=workout.id) }}" data-confirm="Delete this workout? This can't be undone."><button class="button danger">Delete workout</button></form>

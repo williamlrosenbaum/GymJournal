@@ -7,18 +7,20 @@
 <label class="search">{{ icon("search") }}<input type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off" data-filter></label>
 <a class="button" href="{{ url_for('create_exercise', workout=workout.id) }}">{{ icon("plus") }}Create new exercise</a>
 <form method="post" class="stack">
-  {% if recent %}
-  <div data-hide-while-searching><h2>Recent</h2><div class="list">
-    {% for e in recent %}
-    <button class="row" name="exercise_id" value="{{ e.id }}"><span class="row-text"><strong>{{ e.name }}</strong><small>Last: {{ e.sets }}</small></span>{{ icon("plus") }}</button>
+  {% if done_before %}
+  <div data-section><h2>Done before</h2><div class="list">
+    {% for e in done_before %}
+    <button class="row" name="exercise_id" value="{{ e.id }}" data-name="{{ e.name | lower }}"><span class="row-text"><strong>{{ e.name }}</strong><small>Last: {{ e.sets }}</small></span>{{ icon("plus") }}</button>
     {% endfor %}
   </div></div>
   {% endif %}
-  <div><h2>All exercises</h2><div class="list">
-    {% for e in choices %}
+  {% if others %}
+  <div data-section><h2>{{ "More exercises" if done_before else "All exercises" }}</h2><div class="list">
+    {% for e in others %}
     <button class="row" name="exercise_id" value="{{ e.id }}" data-name="{{ e.name | lower }}"><span class="row-text"><strong>{{ e.name }}</strong></span>{{ icon("plus") }}</button>
     {% endfor %}
-    <p class="empty" data-nothing-found hidden>No match. You can create it above.</p>
   </div></div>
+  {% endif %}
+  <p class="empty" data-nothing-found hidden>No match. You can create it above.</p>
 </form>
 {% endblock %}
