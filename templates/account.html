@@ -24,6 +24,10 @@
     <p class="hint">At least 8 characters. Your other devices will be logged out.</p></div>
   <button class="button">Change password</button>
 </form>
+<div class="stack">
+  <a class="button" href="{{ url_for('download_workouts') }}" download>Download my workouts</a>
+  <p class="hint">One file with every finished workout. The iPhone app can bring it in.</p>
+</div>
 <div class="stack push-down">
   <form method="post" action="{{ url_for('logout') }}"><button class="button dark">Log out</button></form>
   <a class="button danger" href="{{ url_for('delete_account') }}">Delete account</a>

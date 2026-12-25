@@ -119,6 +119,11 @@ def count_own_exercises(db, user_id):
     return db.execute("SELECT COUNT(*) FROM exercises WHERE user_id = ?", (user_id,)).fetchone()[0]
 
 
+def own_exercise_names(db, user_id):
+    rows = db.execute("SELECT name FROM exercises WHERE user_id = ? ORDER BY name", (user_id,))
+    return [row["name"] for row in rows]
+
+
 def rename_exercise(db, user_id, exercise_id, name):
     db.execute("UPDATE exercises SET name = ? WHERE id = ? AND user_id = ?", (name, exercise_id, user_id))
 
@@ -249,6 +254,13 @@ def exercises_in(db, workout_id):
            WHERE we.workout_id = ? ORDER BY we.position""",
         (workout_id,),
     ).fetchall()
+
+
+def finished_entries(db, workout_id):
+    """[(exercise, its sets with reps)] for one workout, in order, leaving out exercises with none."""
+    entries = exercises_in(db, workout_id)
+    sets = filled_sets(db, [e["id"] for e in entries])
+    return [(e, sets[e["id"]]) for e in entries if sets[e["id"]]]
 
 
 def all_sets(db, entry_id):

@@ -1,3 +1,6 @@
 data/
 __pycache__/
 .venv/
+xcuserdata/
+ios/build/
+.DS_Store

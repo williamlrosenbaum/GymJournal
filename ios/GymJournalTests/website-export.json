@@ -1,0 +1,39 @@
+{
+  "app": "Gym Journal",
+  "version": 1,
+  "own_exercises": [
+    "Zercher Squat"
+  ],
+  "workouts": [
+    {
+      "name": "Push day",
+      "started_at": "2026-12-01 17:30:00",
+      "ended_at": "2026-12-01 18:25:00",
+      "notes": "Felt good",
+      "exercises": [
+        {
+          "name": "Bench Press",
+          "sets": [
+            {
+              "weight_lb": 185.0,
+              "reps": 8
+            },
+            {
+              "weight_lb": null,
+              "reps": 6
+            }
+          ]
+        },
+        {
+          "name": "Zercher Squat",
+          "sets": [
+            {
+              "weight_lb": 95.0,
+              "reps": 5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
