@@ -185,7 +185,7 @@ private struct EntrySection: View {
 
             let sets = entry.sortedSets
             ForEach(sets, id: \.uid) { set in
-                SetRow(set: set, number: (sets.firstIndex { $0 === set } ?? 0) + 1, exercise: entry.name,
+                SetRow(logged: set, number: (sets.firstIndex { $0 === set } ?? 0) + 1, exercise: entry.name,
                        editing: editing, unit: unit, focus: focus)
             }
             Button(action: addSet) { Label("Add set", systemImage: "plus") }
@@ -198,7 +198,7 @@ private struct EntrySection: View {
 /// One set. Changes are saved as they are typed. Anything that can't be saved shows why,
 /// and goes back to the saved value when the person leaves the box.
 private struct SetRow: View {
-    let set: LoggedSet
+    let logged: LoggedSet
     let number: Int
     let exercise: String
     let editing: Bool
@@ -211,23 +211,23 @@ private struct SetRow: View {
     @State private var problem: String?
     @State private var isDeleting = false
 
-    init(set: LoggedSet, number: Int, exercise: String, editing: Bool, unit: WeightUnit, focus: FocusState<Box?>.Binding) {
-        self.set = set
+    init(logged: LoggedSet, number: Int, exercise: String, editing: Bool, unit: WeightUnit, focus: FocusState<Box?>.Binding) {
+        self.logged = logged
         self.number = number
         self.exercise = exercise
         self.editing = editing
         self.unit = unit
         self.focus = focus
-        _weight = State(initialValue: unit.show(set.weightLb))
-        _reps = State(initialValue: set.reps.map(String.init) ?? "")
+        _weight = State(initialValue: unit.show(logged.weightLb))
+        _reps = State(initialValue: logged.reps.map(String.init) ?? "")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 Text("\(number)").font(.body.weight(.semibold)).frame(width: 34)
-                box($weight, .weight(set.uid), label: "weight", keyboard: .decimalPad)
-                box($reps, .reps(set.uid), label: "reps", keyboard: .numberPad)
+                box($weight, .weight(logged.uid), label: "weight", keyboard: .decimalPad)
+                box($reps, .reps(logged.uid), label: "reps", keyboard: .numberPad)
                 Button { isDeleting = true } label: {
                     Image(systemName: "trash").foregroundStyle(Color.muted).frame(width: 44, height: 52)
                 }
@@ -239,12 +239,12 @@ private struct SetRow: View {
         .onChange(of: reps) { save() }
         .onChange(of: unit) { showSaved() }
         .onChange(of: focus.wrappedValue) { old, _ in
-            if old == .weight(set.uid) || old == .reps(set.uid) { showSaved() }
+            if old == .weight(logged.uid) || old == .reps(logged.uid) { showSaved() }
         }
         .confirmationDialog("Delete this set?", isPresented: $isDeleting, titleVisibility: .visible) {
             Button("Delete set", role: .destructive) {
                 focus.wrappedValue = nil
-                Journal(context: context).delete(set)
+                Journal(context: context).delete(logged)
             }
         }
     }
@@ -260,18 +260,18 @@ private struct SetRow: View {
             .accessibilityLabel("\(exercise), set \(number), \(label)")
     }
 
-    private var isGone: Bool { set.isDeleted || set.modelContext == nil }
+    private var isGone: Bool { logged.isDeleted || logged.modelContext == nil }
 
     private func save() {
         guard !isGone else { return }
         do {
-            let newWeight = try unit.read(weight, current: set.weightLb)
+            let newWeight = try unit.read(weight, current: logged.weightLb)
             let newReps = try readReps(reps)
-            if editing, newReps == nil, set.reps != nil { throw BadInput("Enter the reps for this set.") }
+            if editing, newReps == nil, logged.reps != nil { throw BadInput("Enter the reps for this set.") }
             problem = nil
-            guard newWeight != set.weightLb || newReps != set.reps else { return }
-            set.weightLb = newWeight
-            set.reps = newReps
+            guard newWeight != logged.weightLb || newReps != logged.reps else { return }
+            logged.weightLb = newWeight
+            logged.reps = newReps
             Journal(context: context).save()
         } catch {
             problem = error.localizedDescription
@@ -280,8 +280,8 @@ private struct SetRow: View {
 
     private func showSaved() {
         guard !isGone else { return }
-        weight = unit.show(set.weightLb)
-        reps = set.reps.map(String.init) ?? ""
+        weight = unit.show(logged.weightLb)
+        reps = logged.reps.map(String.init) ?? ""
         problem = nil
     }
 }
