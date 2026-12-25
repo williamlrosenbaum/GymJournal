@@ -1,9 +1,11 @@
 """Automated checks. Run them with:  python -m unittest"""
+import json
 import os
 import re
 import tempfile
 import unittest
 from datetime import timedelta
+from pathlib import Path
 
 FOLDER = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["GYM_DATA"] = FOLDER.name          # never touches the real database
@@ -339,6 +341,31 @@ class GymTest(unittest.TestCase):
         self.post(self.phone, "/demo")
         self.post(self.phone, "/create-account", username="will", password=PASSWORD, password_again=PASSWORD)
         self.assertEqual(self.sql("SELECT username FROM users"), [("will",)])
+
+    def test_download_for_the_iphone_app(self):
+        """The iPhone app's tests bring in this same file, so both sides agree on its layout."""
+        phone = self.new_phone("will")
+        self.post(phone, "/exercises/new", name="Zercher Squat")
+        url = self.start(phone, "Bench Press", "Zercher Squat", "Squat")
+        self.post(phone, url + "/name", name="Push day")
+        self.post(phone, url + "/notes", notes="Felt good")
+        entry = self.sql("SELECT MIN(id) FROM workout_exercises")[0][0]
+        self.post(phone, f"/entries/{entry}/sets")
+        for (set_id, *_), (weight, reps) in zip(self.sets(url), [("185", "8"), ("", "6"), ("95", "5")]):
+            self.post(phone, f"/sets/{set_id}", weight=weight, reps=reps)      # Squat's set is left empty
+        self.post(phone, url + "/end")
+        self.sql("UPDATE workouts SET started_at = '2026-12-01 17:30:00', ended_at = '2026-12-01 18:25:00'")
+        self.start(phone, "Deadlift")                               # still going, so it isn't in the file
+        self.log(self.new_phone("someone_else"), "Deadlift", (300, 5))
+        answer = phone.get("/account/download")
+        self.assertIn("attachment", answer.headers["Content-Disposition"])
+        expected = Path(__file__).parent.parent / "ios" / "GymJournalTests" / "website-export.json"
+        self.assertEqual(answer.json, json.loads(expected.read_text(encoding="utf-8")))
+
+    def test_download_needs_an_account(self):
+        self.assertEqual(self.phone.get("/account/download").location, "/login")
+        self.post(self.phone, "/demo")
+        self.assertEqual(self.phone.get("/account/download").location, "/account")
 
     def test_old_login_never_opens_a_new_account(self):
         self.post(self.phone, "/demo")

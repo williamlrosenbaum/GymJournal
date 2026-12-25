@@ -5,6 +5,7 @@ save something, and fills in an HTML page from templates/.
 
 Run it on your own computer:  python app.py   then open http://localhost:8000
 """
+import json
 import math
 import os
 import re
@@ -17,7 +18,7 @@ from functools import wraps
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import (Flask, abort, flash, g, redirect, render_template, request,
+from flask import (Flask, Response, abort, flash, g, redirect, render_template, request,
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -703,6 +704,21 @@ def change_password():
     log_in(g.user["id"])                      # keep this phone logged in; others are logged out
     flash("Password changed.")
     return redirect(url_for("account"))
+
+
+@app.get("/account/download")
+@account_only
+def download_workouts():
+    """Every finished workout as one file, which the iPhone app can bring in."""
+    workouts = [{
+        "name": w["name"], "started_at": w["started_at"], "ended_at": w["ended_at"], "notes": w["notes"],
+        "exercises": [{"name": e["name"], "sets": [{"weight_lb": s["weight_lb"], "reps": s["reps"]} for s in sets]}
+                      for e, sets in data.finished_entries(g.db, w["id"])],
+    } for w in data.past_workouts(g.db, g.user["id"], limit=-1)]
+    file = {"app": "Gym Journal", "version": 1, "own_exercises": data.own_exercise_names(g.db, g.user["id"]),
+            "workouts": workouts}
+    return Response(json.dumps(file, indent=2), mimetype="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="gym-journal.json"'})
 
 
 @app.route("/account/delete", methods=["GET", "POST"])

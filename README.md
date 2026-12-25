@@ -2,6 +2,8 @@
 
 A simple web app for tracking gym workouts, made for phones. Python and SQL, with one small JavaScript file.
 
+There is also an [iPhone app](ios/README.md), which keeps workouts on the phone instead.
+
 ## Run it on your computer
 
 ```
@@ -27,6 +29,7 @@ To try it on your phone over your own Wi-Fi, set `GYM_HOST` to `0.0.0.0` before 
 | `static/style.css` | How it looks |
 | `static/app.js` | Menu, search, and saving sets in the background |
 | `manage.py` | Reset a password, back up the database |
+| `ios/` | The iPhone app |
 
 ## How it works
 
