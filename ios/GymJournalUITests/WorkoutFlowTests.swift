@@ -67,10 +67,10 @@ final class WorkoutFlowTests: XCTestCase {
         saved.tap()
         app.swipeUp()
         app.buttons["Delete workout"].tap()
-        app.buttons["Delete workout"].firstMatch.waitForExistence(timeout: 5)
-        sleep(1)
+        XCTAssertTrue(app.staticTexts["This can't be undone."].waitForExistence(timeout: 5))
         picture("8-delete")
-        app.buttons.matching(identifier: "Delete workout").allElementsBoundByIndex.last?.tap()
+        // The button on the screen behind has the same name, but can't be tapped while the question is showing.
+        app.buttons.matching(identifier: "Delete workout").allElementsBoundByIndex.first { $0.isHittable }?.tap()
         XCTAssertTrue(app.buttons["Start new workout"].waitForExistence(timeout: 5))
         XCTAssertTrue(saved.waitForNonExistence(timeout: 5))
     }

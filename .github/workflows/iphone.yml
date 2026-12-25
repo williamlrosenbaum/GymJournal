@@ -9,6 +9,16 @@ on:
 permissions:
   contents: read
 jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the version that goes on a phone
+        run: |
+          xcodebuild build -quiet -project ios/GymJournal.xcodeproj -scheme GymJournal -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+
   test:
     runs-on: macos-26
     timeout-minutes: 45
@@ -26,11 +36,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project ios/GymJournal.xcodeproj -scheme GymJournal -destination "id=$PHONE" \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|Test Case|\*\*|Executed" 
-      - name: Build the version that goes on a phone
-        run: |
-          xcodebuild build -quiet -project ios/GymJournal.xcodeproj -scheme GymJournal -configuration Release \
-            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO | grep -E "error:|Test Case|\*\*|Executed"
       - name: Save pictures of each screen
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures
@@ -40,3 +47,16 @@ jobs:
           name: pictures
           path: pictures
           retention-days: 7
+      - name: Show small pictures in the log
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, json, subprocess
+          for test in json.load(open("pictures/manifest.json")):
+              for a in test["attachments"]:
+                  name = a["suggestedHumanReadableName"]
+                  if not name[0].isdigit(): continue
+                  subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "55", "--resampleWidth", "420", "pictures/" + a["exportedFileName"], "--out", "/tmp/s.jpg"], capture_output=True)
+                  data = base64.b64encode(open("/tmp/s.jpg", "rb").read()).decode()
+                  for i in range(0, len(data), 4000): print("PIC", name.split("_")[0], data[i:i + 4000])
+          PY
