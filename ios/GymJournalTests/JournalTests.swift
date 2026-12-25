@@ -160,7 +160,8 @@ final class JournalTests: XCTestCase {
         journal.saveNotes("Felt \"good\" 💪", for: workout)
         let file = try journal.makeBackup()
 
-        let (_, other) = try newPhone()
+        let (otherContainer, other) = try newPhone()
+        defer { withExtendedLifetime(otherContainer) {} }   // its data goes away as soon as nothing holds it
         let first = try other.bringIn(file)
         XCTAssertEqual([first.added, first.skipped], [1, 0])
         let again = try other.bringIn(file)

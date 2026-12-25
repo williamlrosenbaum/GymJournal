@@ -71,8 +71,24 @@ struct WorkoutView: View {
 
                 if editing {
                     Button("Delete workout") { focus = nil; isDeleting = true }.buttonStyle(.big(.danger))
+                    .confirmationDialog("Delete this workout?", isPresented: $isDeleting, titleVisibility: .visible) {
+                        Button("Delete workout", role: .destructive) { deleteOnLeaving = true; dismiss() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This can't be undone.")
+                    }
                 } else {
                     Button("End workout") { focus = nil; isEnding = true }.buttonStyle(.big(.filled))
+                    .confirmationDialog(endTitle, isPresented: $isEnding, titleVisibility: .visible) {
+                        if workout.filledSets > 0 {
+                            Button("End and save") { journal.end(workout); dismiss() }
+                        } else {
+                            Button("Discard workout", role: .destructive) { deleteOnLeaving = true; dismiss() }
+                        }
+                        Button("Keep going", role: .cancel) {}
+                    } message: {
+                        Text(endMessage)
+                    }
                 }
             }
             .padding(20)
@@ -105,22 +121,6 @@ struct WorkoutView: View {
         .onDisappear(perform: leave)
         .sheet(isPresented: $isAdding) { AddExerciseView(workout: workout) }
         .sheet(item: $historyOf) { HistorySheet(exercise: $0) }
-        .confirmationDialog(endTitle, isPresented: $isEnding, titleVisibility: .visible) {
-            if workout.filledSets > 0 {
-                Button("End and save") { journal.end(workout); dismiss() }
-            } else {
-                Button("Discard workout", role: .destructive) { deleteOnLeaving = true; dismiss() }
-            }
-            Button("Keep going", role: .cancel) {}
-        } message: {
-            Text(endMessage)
-        }
-        .confirmationDialog("Delete this workout?", isPresented: $isDeleting, titleVisibility: .visible) {
-            Button("Delete workout", role: .destructive) { deleteOnLeaving = true; dismiss() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This can't be undone.")
-        }
         .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
         }
