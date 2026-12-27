@@ -25,13 +25,14 @@ To try it on your phone over your own Wi-Fi, set `GYM_HOST` to `0.0.0.0` before 
 | `common_exercises.sql` | The exercises everyone can pick from |
 | `templates/` | The HTML for each screen |
 | `static/style.css` | How it looks |
-| `static/app.js` | Menu, search, and saving sets in the background |
+| `static/app.js` | Menu, search, saving sets in the background, and the rest timer |
 | `manage.py` | Reset a password, back up the database |
 
 ## How it works
 
 - **Saving.** Sets and notes are saved as you type them. If the signal drops, the change is kept on the phone and sent again.
 - **What counts.** Ending a workout saves every set that has reps. Only finished workouts show up in history.
+- **Rest timer.** Two minutes unless you change it, remembered for each exercise. The beep needs the page open and the phone unlocked.
 - **Weights** are stored in pounds and converted for people who use kilograms.
 - **Dates** use the time zone in `GYM_TIMEZONE` (America/Chicago unless you change it).
 - **Passwords** are stored scrambled (scrypt). There is no email, so a forgotten password has to be reset on the server.

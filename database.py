@@ -133,6 +133,20 @@ def delete_exercise(db, user_id, exercise_id):
     db.execute("DELETE FROM exercises WHERE id = ? AND user_id = ?", (exercise_id, user_id))
 
 
+def rest_times(db, user_id):
+    """{exercise_id: seconds} for the exercises where this person changed the rest time."""
+    rows = db.execute("SELECT exercise_id, seconds FROM rest_times WHERE user_id = ?", (user_id,))
+    return {r["exercise_id"]: r["seconds"] for r in rows}
+
+
+def save_rest_time(db, user_id, exercise_id, seconds):
+    db.execute(
+        """INSERT INTO rest_times (user_id, exercise_id, seconds) VALUES (?, ?, ?)
+           ON CONFLICT (user_id, exercise_id) DO UPDATE SET seconds = excluded.seconds""",
+        (user_id, exercise_id, seconds),
+    )
+
+
 def exercises_to_add(db, user_id, workout_id):
     """Every exercise that is not already in this workout, A to Z."""
     return db.execute(

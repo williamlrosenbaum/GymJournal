@@ -36,6 +36,8 @@ MAX_REPS = 1000
 MAX_SETS = 40                                 # per exercise
 MAX_EXERCISES = 40                            # per workout
 MAX_OWN_EXERCISES = 300
+DEFAULT_REST = 120                            # seconds between sets
+MIN_REST, MAX_REST = 15, 600
 MIN_PASSWORD, MAX_PASSWORD = 8, 200
 USERNAME_RULE = re.compile(r"[A-Za-z0-9_.-]{3,30}")
 
@@ -260,6 +262,12 @@ def groupby_month(cards):
     return list(months.items())
 
 
+@app.template_filter("clock")
+def clock(seconds):
+    """120 -> 2:00"""
+    return f"{seconds // 60}:{seconds % 60:02}"
+
+
 app.jinja_env.filters["weight"] = show_weight
 
 
@@ -450,10 +458,12 @@ def start_workout():
 def workout(workout_id):
     """The workout screen. A finished workout shows the same screen for editing."""
     this = my_workout(workout_id)
+    rest = data.rest_times(g.db, g.user["id"])
     entries = [{"id": e["id"], "exercise_id": e["exercise_id"], "name": e["name"],
+                "rest": rest.get(e["exercise_id"], DEFAULT_REST),
                 "sets": data.all_sets(g.db, e["id"])} for e in data.exercises_in(g.db, workout_id)]
     return render_template("workout.html", workout=this, entries=entries, editing=bool(this["ended_at"]),
-                           max_notes=MAX_NOTES)
+                           max_notes=MAX_NOTES, min_rest=MIN_REST, max_rest=MAX_REST)
 
 
 @app.post("/workouts/<int:workout_id>/name")
@@ -609,6 +619,17 @@ def exercise_page(exercise, error=None, name=None):
 def history_pop_up(exercise_id):
     return render_template("history_pop_up.html", exercise=my_exercise(exercise_id),
                            history=history_lines(exercise_id)[:20])
+
+
+@app.post("/exercises/<int:exercise_id>/rest")
+@login_required
+def save_rest_time(exercise_id):
+    exercise = my_exercise(exercise_id)
+    seconds = request.form.get("seconds", type=int)
+    if seconds is None or not MIN_REST <= seconds <= MAX_REST:
+        raise BadInput(f"Rest has to be from {clock(MIN_REST)} to {clock(MAX_REST)}.")
+    data.save_rest_time(g.db, g.user["id"], exercise["id"], seconds)
+    return "", 204
 
 
 @app.post("/exercises/<int:exercise_id>/rename")

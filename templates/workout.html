@@ -20,6 +20,12 @@
       {% for s in e.sets %}{% with name = e.name %}{% include "set_row.html" %}{% endwith %}{% endfor %}
     </div>
     <button class="button add-set" type="button" data-add-set="{{ url_for('add_set', entry_id=e.id) }}">{{ icon("plus") }}Add set</button>
+    {% if not editing %}
+    <div class="rest-row" data-rest="{{ e.rest }}" data-name="{{ e.name }}" data-save-rest="{{ url_for('save_rest_time', exercise_id=e.exercise_id) }}">
+      <button class="button dark" type="button" data-start-rest>{{ icon("clock") }}<span>Start rest <span class="rest-time">{{ e.rest | clock }}</span></span></button>
+      <button class="button small" type="button" data-change-rest aria-label="Change {{ e.name }} rest time">Change</button>
+    </div>
+    {% endif %}
   </section>
   {% else %}
   <p class="empty">Add your first exercise to get going.</p>
@@ -37,5 +43,29 @@
   {% endif %}
 </div>
 <dialog class="sheet" id="pop-up"></dialog>
+{% if not editing %}
+<dialog class="sheet" id="rest-panel" aria-labelledby="rest-panel-title" data-min="{{ min_rest }}" data-max="{{ max_rest }}">
+  <div class="section-top"><h2 id="rest-panel-title">Rest between sets</h2><button class="icon-button" type="button" data-close aria-label="Close without saving">{{ icon("close") }}</button></div>
+  <p class="hint" id="rest-panel-name"></p>
+  <div class="stepper">
+    <button class="button" type="button" data-step="-15" aria-label="15 seconds less">−15s</button>
+    <strong id="rest-panel-time" aria-live="polite"></strong>
+    <button class="button" type="button" data-step="15" aria-label="15 seconds more">+15s</button>
+  </div>
+  <div class="choice">
+    {% for seconds in (60, 90, 120, 180, 300) %}<button type="button" data-seconds="{{ seconds }}">{{ seconds | clock }}</button>{% endfor %}
+  </div>
+  <button class="button dark" type="button" id="rest-panel-save">Save</button>
+</dialog>
+<div class="rest-bar" id="rest-bar" role="region" aria-label="Rest timer" hidden>
+  <div class="rest-track"><div id="rest-left"></div></div>
+  <div class="rest-line">
+    <div class="rest-text"><small id="rest-name"></small><strong id="rest-count" role="timer"></strong></div>
+    <button type="button" id="rest-less" aria-label="15 seconds less">−15s</button>
+    <button type="button" id="rest-more" aria-label="15 seconds more">+15s</button>
+    <button type="button" id="rest-stop" class="light">Skip</button>
+  </div>
+</div>
+{% endif %}
 <div class="toast" id="toast" role="alert" hidden></div>
 {% endblock %}

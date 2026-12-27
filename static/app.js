@@ -1,8 +1,9 @@
-/* The only JavaScript in Gym Journal. It does four things:
+/* The only JavaScript in Gym Journal. It does five things:
    1. opens and closes the menu and pop-ups
    2. filters exercise lists as you type
    3. asks before deleting
    4. saves sets, names and notes in the background on the workout screen
+   5. counts down the rest between sets
    Everything that is saved is checked again by app.py. */
 
 // ---------- 1. Menu and pop-ups ----------
@@ -214,6 +215,8 @@ function startWorkoutScreen() {
     });
   }
 
+  if (!editing) startRestTimer(queueSave);
+
   window.addEventListener("online", saveAll);
 
   // Something was left unsaved last time: save it, then show the page with it included.
@@ -221,4 +224,138 @@ function startWorkoutScreen() {
     status.textContent = "Saving…";
     saveAll().then((saved) => { if (saved) location.reload(); });
   }
+}
+
+// ---------- 5. Resting between sets ----------
+function startRestTimer(queueSave) {
+  const bar = document.getElementById("rest-bar");
+  const count = document.getElementById("rest-count");
+  const less = document.getElementById("rest-less");
+  const stop = document.getElementById("rest-stop");
+  const panel = document.getElementById("rest-panel");
+  const storageName = "gym-rest";
+  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+  // The rest going on now: {workout, name, total, endsAt, over}. It stores the time it ends, not the
+  // seconds left, so it is still right after the phone was locked or another page was open.
+  let rest = null;
+  let ticking = null;
+  let sound = null;
+
+  function remember() {
+    try {
+      if (rest) localStorage.setItem(storageName, JSON.stringify(rest));
+      else localStorage.removeItem(storageName);
+    } catch { /* storage is off; the timer still works on this page */ }
+  }
+
+  // Phones only allow sound that was set up during a tap.
+  function allowSound() {
+    try {
+      sound = sound || new AudioContext();
+      if (sound.state !== "running") sound.resume().catch(() => {});
+    } catch { /* no sound here; the bar still says when rest is over */ }
+  }
+
+  function beep() {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (!sound || sound.state !== "running") return;
+    for (const delay of [0, 0.25, 0.5]) {
+      const tone = sound.createOscillator();
+      const volume = sound.createGain();
+      const start = sound.currentTime + delay;
+      tone.frequency.value = 880;
+      volume.gain.setValueAtTime(0.4, start);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+      tone.connect(volume).connect(sound.destination);
+      tone.start(start);
+      tone.stop(start + 0.2);
+    }
+  }
+
+  function show() {
+    clearInterval(ticking);
+    bar.hidden = !rest;
+    document.body.classList.toggle("resting", Boolean(rest));
+    if (!rest) return;
+    bar.classList.toggle("over", rest.over);
+    less.hidden = rest.over;
+    stop.textContent = rest.over ? "OK" : "Skip";
+    count.setAttribute("role", rest.over ? "alert" : "timer");
+    document.getElementById("rest-name").textContent = rest.over ? rest.name : `Rest · ${rest.name}`;
+    if (rest.over) { count.textContent = "Rest is over"; return; }
+    ticking = setInterval(tick, 250);
+    tick();
+  }
+
+  function tick() {
+    const left = rest.endsAt - Date.now();
+    if (left <= 0) {
+      if (left > -3000) beep();            // not if it ended while the phone was locked
+      rest.over = true;
+      remember();
+      show();
+      return;
+    }
+    count.textContent = clock(Math.ceil(left / 1000));
+    document.getElementById("rest-left").style.width = `${Math.min(100, left / rest.total * 100)}%`;
+  }
+
+  function change(seconds) {
+    allowSound();
+    if (rest.over) Object.assign(rest, { over: false, endsAt: Date.now(), total: 0 });
+    rest.endsAt += seconds * 1000;
+    rest.total = Math.max(rest.total, rest.endsAt - Date.now());
+    remember();
+    show();
+  }
+
+  less.addEventListener("click", () => change(-15));
+  document.getElementById("rest-more").addEventListener("click", () => change(15));
+  stop.addEventListener("click", () => { rest = null; remember(); show(); });
+
+  // The panel for picking another time. Nothing changes until Save.
+  let row = null;
+  let picked = 0;
+
+  function pick(seconds) {
+    picked = Math.min(Number(panel.dataset.max), Math.max(Number(panel.dataset.min), seconds));
+    document.getElementById("rest-panel-time").textContent = clock(picked);
+    for (const button of panel.querySelectorAll("[data-seconds]")) button.setAttribute("aria-pressed", Number(button.dataset.seconds) === picked);
+  }
+
+  workout.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-start-rest], [data-change-rest]");
+    if (!button) return;
+    row = button.closest("[data-rest]");
+    const seconds = Number(row.dataset.rest);
+    if ("startRest" in button.dataset) {
+      allowSound();
+      rest = { workout: workout.dataset.id, name: row.dataset.name, total: seconds * 1000, endsAt: Date.now() + seconds * 1000, over: false };
+      remember();
+      show();
+    } else {
+      document.getElementById("rest-panel-name").textContent = row.dataset.name;
+      pick(seconds);
+      panel.showModal();
+    }
+  });
+
+  panel.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.step) pick(picked + Number(button.dataset.step));
+    if (button.dataset.seconds) pick(Number(button.dataset.seconds));
+    if (button.id === "rest-panel-save") {
+      row.dataset.rest = picked;
+      row.querySelector(".rest-time").textContent = clock(picked);
+      queueSave(row.dataset.saveRest, { seconds: picked });
+      panel.close();
+    }
+  });
+
+  // Carry on with a rest that was going when the page was left, unless it ended a while ago.
+  try { rest = JSON.parse(localStorage.getItem(storageName)); } catch { /* storage is off */ }
+  if (rest && (rest.workout !== workout.dataset.id || Date.now() - rest.endsAt > 60000)) { rest = null; remember(); }
+  show();
 }

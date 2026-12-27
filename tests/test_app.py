@@ -216,6 +216,28 @@ class GymTest(unittest.TestCase):
         self.post(phone, url + "/notes", notes="")
         self.assertEqual(self.sql("SELECT notes FROM workouts"), [("",)])
 
+    def test_rest_times(self):
+        phone, other = self.new_phone("will"), self.new_phone("sam")
+        url, bench = self.start(phone, "Bench Press", "Squat"), self.exercise("Bench Press")
+        shown = lambda page: re.findall(r'data-rest="(\d+)"', page.text)
+        self.assertEqual(shown(phone.get(url)), ["120", "120"])                        # two minutes to begin with
+        for seconds in ("150", "180"):
+            self.assertEqual(self.post(phone, f"/exercises/{bench}/rest", seconds=seconds).status_code, 204)
+        self.assertEqual(shown(phone.get(url)), ["180", "120"])
+        self.assertIn("3:00", phone.get(url).text)
+        self.assertEqual(shown(other.get(self.start(other, "Bench Press"))), ["120"])  # only changed for one person
+        for seconds in ("", "abc", "14", "601", "-60"):
+            self.assertEqual(self.post(phone, f"/exercises/{bench}/rest", seconds=seconds).status_code, 400, seconds)
+        self.post(other, "/exercises/new", name="Sam's lift")
+        sams = self.exercise("Sam's lift")
+        self.assertEqual(self.post(phone, f"/exercises/{sams}/rest", seconds="60").status_code, 404)
+        self.post(phone, "/account/delete", current_password=PASSWORD)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM rest_times"), [(0,)])
+
+    def test_past_workouts_have_no_rest_timer(self):
+        phone = self.new_phone("will")
+        self.assertNotIn("Start rest", phone.get(self.log(phone, "Squat", (225, 5))).text)
+
     def test_older_database_gets_notes(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "old.db")

@@ -41,6 +41,15 @@ CREATE TABLE IF NOT EXISTS workout_exercises (
 );
 CREATE INDEX IF NOT EXISTS workout_exercises_by_exercise ON workout_exercises (exercise_id);
 
+-- How long someone rests between sets of an exercise. Only filled in once they change it.
+CREATE TABLE IF NOT EXISTS rest_times (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    seconds     INTEGER NOT NULL,
+    PRIMARY KEY (user_id, exercise_id)
+);
+CREATE INDEX IF NOT EXISTS rest_times_by_exercise ON rest_times (exercise_id);
+
 -- Weights are always stored in pounds and converted for people who use kg.
 CREATE TABLE IF NOT EXISTS sets (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
